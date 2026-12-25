@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Private Chat</title>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet" />
@@ -58,9 +59,9 @@
   </div>
 
   <script>
-    // Shared room on the free ntfy.sh relay (no accounts). Messages are kept about 12 hours.
-    const TOPIC = "pc-ovgvez3giaw39ctj96bobntf";
-    const BASE = "https://ntfy.sh/" + TOPIC;
+    // Live-only chat over a free public MQTT broker (no accounts, nothing stored).
+    const BROKER = "wss://broker.hivemq.com:8884/mqtt";
+    const TOPIC = "privatechat/pc-ovgvez3giaw39ctj96bobntf";
     const PALETTE_SIZE = 6;
 
     const messagesEl = document.getElementById("messages");
@@ -87,63 +88,73 @@
       return c;
     }
 
-    const seen = new Set();
-    function renderMessage(id, sender, text, time) {
-      if (seen.has(id)) return;
-      seen.add(id);
+    function renderMessage(sender, text, ts) {
       const div = document.createElement("div");
       div.className = "msg c" + colourFor(sender);
-      const ts = document.createElement("span");
-      ts.className = "ts";
-      const d = new Date((time || Date.now() / 1000) * 1000);
-      ts.textContent = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + " ";
+      const time = document.createElement("span");
+      time.className = "ts";
+      const d = new Date(ts || Date.now());
+      time.textContent = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + " ";
       const body = document.createElement("span");
       body.textContent = text;
-      div.appendChild(ts);
+      div.appendChild(time);
       div.appendChild(body);
       const atBottom = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 40;
       messagesEl.appendChild(div);
       if (atBottom) messagesEl.scrollTop = messagesEl.scrollHeight;
     }
 
-    function handleEvent(ev) {
-      if (!ev || ev.event !== "message") return;
-      let sender = "", text = ev.message || "";
-      try {
-        const obj = JSON.parse(text);
-        if (obj && typeof obj === "object" && typeof obj.t === "string") { sender = String(obj.d || ""); text = obj.t; }
-      } catch (e) { /* plain text from elsewhere */ }
-      if (!text) return;
-      renderMessage(ev.id, sender, text, ev.time);
-    }
-
-    // Live updates, plus the last 12 hours on load
-    function connect() {
-      const es = new EventSource(BASE + "/sse?since=12h");
-      es.onopen = () => { statusEl.textContent = "Connected"; };
-      es.onmessage = e => { try { handleEvent(JSON.parse(e.data)); } catch (err) {} };
-      es.onerror = () => { statusEl.textContent = "Reconnecting…"; };
-    }
-
-    async function sendMessage(text) {
-      const res = await fetch(BASE, {
-        method: "POST",
-        body: JSON.stringify({ d: deviceId, t: text })
+    let client = null;
+    let connected = false;
+    if (window.mqtt) {
+      client = mqtt.connect(BROKER, {
+        clientId: "pc_" + Math.random().toString(16).slice(2, 12),
+        clean: true,
+        reconnectPeriod: 3000,
+        connectTimeout: 10000
       });
-      if (!res.ok) throw new Error("HTTP " + res.status);
+      client.on("connect", () => {
+        client.subscribe(TOPIC, { qos: 0 }, err => {
+          connected = !err;
+          statusEl.textContent = err ? "Couldn't join the chat" : "Connected";
+        });
+      });
+      client.on("reconnect", () => { connected = false; statusEl.textContent = "Reconnecting…"; });
+      client.on("close", () => { connected = false; });
+      client.on("error", () => { statusEl.textContent = "Connection problem"; });
+      client.on("message", (topic, payload) => {
+        if (topic !== TOPIC) return;
+        const raw = payload.toString();
+        let sender = "", text = raw, ts = Date.now();
+        try {
+          const obj = JSON.parse(raw);
+          if (obj && typeof obj === "object" && typeof obj.t === "string") {
+            sender = String(obj.d || "");
+            text = obj.t;
+            if (obj.ts) ts = obj.ts;
+          }
+        } catch (e) { /* plain text from elsewhere */ }
+        if (text) renderMessage(sender, text, ts);
+      });
+    } else {
+      statusEl.textContent = "Chat library didn't load";
     }
 
-    document.getElementById("send-btn").onclick = async () => {
+    function sendMessage(text) {
+      if (!client || !connected) {
+        statusEl.textContent = "Not connected - message not sent";
+        return false;
+      }
+      client.publish(TOPIC, JSON.stringify({ d: deviceId, t: text, ts: Date.now() }), { qos: 0, retain: false });
+      return true;
+    }
+
+    document.getElementById("send-btn").onclick = () => {
       const text = messageInput.value.trim();
       if (!text) return;
-      messageInput.value = "";
-      messageInput.style.height = "auto";
-      try {
-        await sendMessage(text);
-        statusEl.textContent = "Connected";
-      } catch (e) {
-        messageInput.value = text;
-        statusEl.textContent = "Couldn't send - the relay refused the message";
+      if (sendMessage(text)) {
+        messageInput.value = "";
+        messageInput.style.height = "auto";
       }
     };
 
@@ -158,8 +169,6 @@
       messageInput.style.height = "auto";
       messageInput.style.height = messageInput.scrollHeight + "px";
     });
-
-    connect();
   </script>
 </body>
 </html>
