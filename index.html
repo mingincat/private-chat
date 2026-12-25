@@ -8,13 +8,37 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet" />
   <style>
-    body { background: #0f0f0f; color: #eee; font-family: system-ui, -apple-system, sans-serif; }
-    .message-mine { background: #2563eb; color: white; margin-left: auto; }
-    .message-theirs { background: #1f2937; }
-    .message-img { max-width: 260px; border-radius: 12px; margin-top: 6px; }
+    :root { --g: #00ff41; --g-dim: #008f11; }
+    html, body { background: #000 !important; }
+    body, input, textarea, button, div, label, header {
+      font-family: "VT323", "Courier New", monospace !important;
+      color: var(--g) !important;
+    }
+    body { font-size: 20px; text-shadow: 0 0 4px rgba(0,255,65,.6); }
+    /* scanlines */
+    body::after { content: ""; position: fixed; inset: 0; pointer-events: none;
+      background: repeating-linear-gradient(0deg, rgba(0,0,0,.25) 0 1px, transparent 1px 3px); }
+    header, .border-t, .border-b { border-color: var(--g-dim) !important; background: #000 !important; }
     #messages { scroll-behavior: smooth; }
-    input, button { font-size: 16px; } /* prevents iOS zoom */
+    .message-mine, .message-theirs { background: #000 !important; border: 1px solid var(--g-dim);
+      border-radius: 4px !important; font-size: 20px; }
+    .message-mine { margin-left: auto; border-color: var(--g); }
+    .message-mine::before { content: "> "; }
+    .message-theirs::before { content: "< "; color: var(--g-dim); }
+    .message-img { max-width: 260px; margin-top: 6px; filter: grayscale(1) sepia(1) hue-rotate(70deg) saturate(4); }
+    textarea, input { background: #000 !important; border: 1px solid var(--g-dim) !important; border-radius: 2px !important;
+      caret-color: var(--g); font-size: 20px !important; }
+    textarea::placeholder, input::placeholder { color: var(--g-dim) !important; }
+    textarea:focus, input:focus { border-color: var(--g) !important; box-shadow: 0 0 8px rgba(0,255,65,.4); }
+    button, label { background: #000 !important; border: 1px solid var(--g) !important; border-radius: 2px !important;
+      text-transform: uppercase; letter-spacing: 1px; }
+    button:hover, label:hover { background: var(--g) !important; color: #000 !important; text-shadow: none; }
+    #status { color: var(--g-dim) !important; }
+    #status::after { content: "_"; animation: blink 1s steps(1) infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
   </style>
 </head>
 <body class="h-screen flex flex-col">
@@ -33,7 +57,7 @@
   <div id="chat-screen" class="hidden flex-1 flex flex-col">
     <header class="px-4 py-3 border-b border-gray-800 flex items-center justify-between">
       <div>
-        <div class="font-medium">Private</div>
+        <div class="font-medium">PRIVATE_CHAT://</div>
         <div class="text-xs text-gray-500" id="status">Connecting…</div>
       </div>
       
@@ -43,10 +67,10 @@
 
     <div class="p-3 border-t border-gray-800 flex gap-2 items-end">
       <label class="cursor-pointer p-3 bg-gray-800 rounded-xl">
-        📷
+        IMG
         <input id="photo-input" type="file" accept="image/*" class="hidden" />
       </label>
-      <textarea id="message-input" rows="1" placeholder="Message" class="flex-1 px-4 py-3 bg-gray-900 rounded-xl border border-gray-700 resize-none focus:outline-none focus:border-blue-500"></textarea>
+      <textarea id="message-input" rows="1" placeholder="type a message..." class="flex-1 px-4 py-3 bg-gray-900 rounded-xl border border-gray-700 resize-none focus:outline-none focus:border-blue-500"></textarea>
       <button id="send-btn" class="px-5 py-3 bg-blue-600 rounded-xl font-medium">Send</button>
     </div>
   </div>
