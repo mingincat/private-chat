@@ -4,9 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Private Chat</title>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet" />
@@ -23,170 +20,117 @@
       background: repeating-linear-gradient(0deg, rgba(0,0,0,.25) 0 1px, transparent 1px 3px); }
     header, .border-t, .border-b { border-color: var(--g-dim) !important; background: #000 !important; }
     #messages { scroll-behavior: smooth; }
-    .message-mine, .message-theirs { background: #000 !important; border: 1px solid var(--g-dim);
-      border-radius: 4px !important; font-size: 20px; }
-    .message-mine { margin-left: auto; border-color: var(--g); }
-    .message-mine::before { content: "> "; }
-    .message-theirs::before { content: "< "; color: var(--g-dim); }
-    .message-img { max-width: 260px; margin-top: 6px; filter: grayscale(1) sepia(1) hue-rotate(70deg) saturate(4); }
-    textarea, input { background: #000 !important; border: 1px solid var(--g-dim) !important; border-radius: 2px !important;
+    .msg { white-space: pre-wrap; word-break: break-word; }
+    .msg .ts { font-size: 14px; opacity: .45; margin-right: 8px; text-shadow: none; }
+    .c0 { color: #00ff41 !important; }
+    .c1 { color: #ffb000 !important; }
+    .c2 { color: #00e5ff !important; }
+    .c3 { color: #ff4dff !important; }
+    .c4 { color: #f2f2f2 !important; }
+    .c5 { color: #ff3b3b !important; }
+    textarea { background: #000 !important; border: 1px solid var(--g-dim) !important; border-radius: 2px !important;
       caret-color: var(--g); font-size: 20px !important; }
-    textarea::placeholder, input::placeholder { color: var(--g-dim) !important; }
-    textarea:focus, input:focus { border-color: var(--g) !important; box-shadow: 0 0 8px rgba(0,255,65,.4); }
-    button, label { background: #000 !important; border: 1px solid var(--g) !important; border-radius: 2px !important;
+    textarea::placeholder { color: var(--g-dim) !important; }
+    textarea:focus { border-color: var(--g) !important; box-shadow: 0 0 8px rgba(0,255,65,.4); }
+    button { background: #000 !important; border: 1px solid var(--g) !important; border-radius: 2px !important;
       text-transform: uppercase; letter-spacing: 1px; }
-    button:hover, label:hover { background: var(--g) !important; color: #000 !important; text-shadow: none; }
+    button:hover { background: var(--g) !important; color: #000 !important; text-shadow: none; }
     #status { color: var(--g-dim) !important; }
     #status::after { content: "_"; animation: blink 1s steps(1) infinite; }
     @keyframes blink { 50% { opacity: 0; } }
   </style>
 </head>
 <body class="h-screen flex flex-col">
-  <!-- Auth screen -->
-  <div id="auth-screen" class="hidden flex-1 flex items-center justify-center p-6">
-    <div class="w-full max-w-sm space-y-4">
-      <h1 class="text-2xl font-semibold text-center">Private Chat</h1>
-      <p class="text-center text-gray-400 text-sm">Just the two of you</p>
-      <input id="passcode" type="password" inputmode="numeric" placeholder="Passcode" class="w-full px-4 py-3 bg-gray-900 rounded-xl border border-gray-700 focus:outline-none focus:border-blue-500 text-center tracking-widest" />
-      <button id="enter-btn" class="w-full py-3 bg-blue-600 rounded-xl font-medium">Enter</button>
-      <p id="auth-error" class="text-red-400 text-sm text-center hidden"></p>
-    </div>
-  </div>
-
-  <!-- Chat screen -->
-  <div id="chat-screen" class="hidden flex-1 flex flex-col">
+  <div id="chat-screen" class="flex-1 flex flex-col">
     <header class="px-4 py-3 border-b border-gray-800 flex items-center justify-between">
       <div>
         <div class="font-medium">PRIVATE_CHAT://</div>
         <div class="text-xs text-gray-500" id="status">Connecting…</div>
       </div>
-      
     </header>
 
-    <div id="messages" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+    <div id="messages" class="flex-1 overflow-y-auto p-4 space-y-1"></div>
 
     <div class="p-3 border-t border-gray-800 flex gap-2 items-end">
-      <label class="cursor-pointer p-3 bg-gray-800 rounded-xl">
-        IMG
-        <input id="photo-input" type="file" accept="image/*" class="hidden" />
-      </label>
       <textarea id="message-input" rows="1" placeholder="type a message..." class="flex-1 px-4 py-3 bg-gray-900 rounded-xl border border-gray-700 resize-none focus:outline-none focus:border-blue-500"></textarea>
       <button id="send-btn" class="px-5 py-3 bg-blue-600 rounded-xl font-medium">Send</button>
     </div>
   </div>
 
   <script>
-    // ========== REPLACE THESE WITH YOUR FIREBASE CONFIG ==========
-    const firebaseConfig = {
-      apiKey: "YOUR_API_KEY",
-      authDomain: "YOUR_PROJECT.firebaseapp.com",
-      projectId: "YOUR_PROJECT_ID",
-      storageBucket: "YOUR_PROJECT.appspot.com",
-      messagingSenderId: "YOUR_SENDER_ID",
-      appId: "YOUR_APP_ID"
-    };
-    // =============================================================
+    // Shared room on the free ntfy.sh relay (no accounts). Messages are kept about 12 hours.
+    const TOPIC = "pc-ovgvez3giaw39ctj96bobntf";
+    const BASE = "https://ntfy.sh/" + TOPIC;
+    const PALETTE_SIZE = 6;
 
-    // Test passcode (stored in the page, so this is NOT private - testing only)
-    const PASSCODE = ""; // login turned off for testing
-
-    let db = null, storage = null;
-    try {
-      firebase.initializeApp(firebaseConfig);
-      db = firebase.firestore();
-      storage = firebase.storage();
-    } catch (e) { console.warn("Firebase not set up yet", e); }
-
-    // Shared private room ID - both of you will use the same chat
-    const ROOM_ID = "private-room-you-and-gf";
-
-    const authScreen = document.getElementById("auth-screen");
-    const chatScreen = document.getElementById("chat-screen");
     const messagesEl = document.getElementById("messages");
     const messageInput = document.getElementById("message-input");
     const statusEl = document.getElementById("status");
-    const firebaseReady = !firebaseConfig.apiKey.startsWith("YOUR_");
 
-    // A random ID per device so your own messages show on the right
+    // A random ID per device, used only to pick this device's text colour
     let deviceId = localStorage.getItem("pc_device_id");
-    if (!deviceId) { deviceId = Math.random().toString(36).slice(2); localStorage.setItem("pc_device_id", deviceId); }
-    let currentUser = { uid: deviceId, email: "" };
-    let unsubscribe = null;
-
-    function unlock() {
-      authScreen.classList.add("hidden");
-      chatScreen.classList.remove("hidden");
-      statusEl.textContent = firebaseReady ? "Connected" : "Firebase not set up yet - messages won't send";
-      if (firebaseReady) loadMessages();
+    if (!deviceId) {
+      deviceId = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(36).padStart(2, "0")).join("").slice(0, 16);
+      localStorage.setItem("pc_device_id", deviceId);
     }
 
-    function lock() {
-      localStorage.removeItem("pc_unlocked");
-      authScreen.classList.remove("hidden");
-      chatScreen.classList.add("hidden");
-      if (unsubscribe) unsubscribe();
-      messagesEl.innerHTML = "";
+    function hashId(s) {
+      let h = 5381;
+      for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+      return h;
+    }
+    const myColour = hashId(deviceId) % PALETTE_SIZE;
+    function colourFor(id) {
+      if (!id || id === deviceId) return myColour;
+      let c = hashId(id) % PALETTE_SIZE;
+      if (c === myColour) c = (c + 1) % PALETTE_SIZE; // keep others a different colour from me
+      return c;
     }
 
-    function tryPasscode() {
-      const errEl = document.getElementById("auth-error");
-      const code = document.getElementById("passcode").value.trim();
-      if (code === PASSCODE) {
-        errEl.classList.add("hidden");
-        localStorage.setItem("pc_unlocked", "1");
-        unlock();
-      } else {
-        errEl.textContent = "Wrong passcode";
-        errEl.classList.remove("hidden");
-      }
-    }
-
-    document.getElementById("enter-btn").onclick = tryPasscode;
-    document.getElementById("passcode").addEventListener("keydown", e => { if (e.key === "Enter") tryPasscode(); });
-    unlock(); // no login: open straight into the chat
-
-    // Messages
-    function loadMessages() {
-      const ref = db.collection("rooms").doc(ROOM_ID).collection("messages")
-        .orderBy("createdAt", "asc");
-
-      unsubscribe = ref.onSnapshot(snap => {
-        messagesEl.innerHTML = "";
-        snap.forEach(doc => renderMessage(doc.data()));
-        messagesEl.scrollTop = messagesEl.scrollHeight;
-      });
-    }
-
-    function renderMessage(msg) {
+    const seen = new Set();
+    function renderMessage(id, sender, text, time) {
+      if (seen.has(id)) return;
+      seen.add(id);
       const div = document.createElement("div");
-      const mine = msg.uid === currentUser.uid;
-      div.className = `max-w-[80%] px-4 py-2 rounded-2xl ${mine ? "message-mine" : "message-theirs"}`;
-
-      if (msg.text) {
-        const text = document.createElement("div");
-        text.textContent = msg.text;
-        div.appendChild(text);
-      }
-      if (msg.imageUrl) {
-        const img = document.createElement("img");
-        img.src = msg.imageUrl;
-        img.className = "message-img";
-        div.appendChild(img);
-      }
+      div.className = "msg c" + colourFor(sender);
+      const ts = document.createElement("span");
+      ts.className = "ts";
+      const d = new Date((time || Date.now() / 1000) * 1000);
+      ts.textContent = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + " ";
+      const body = document.createElement("span");
+      body.textContent = text;
+      div.appendChild(ts);
+      div.appendChild(body);
+      const atBottom = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 40;
       messagesEl.appendChild(div);
+      if (atBottom) messagesEl.scrollTop = messagesEl.scrollHeight;
     }
 
-    // Send text
-    async function sendMessage(text, imageUrl = null) {
-      if (!text && !imageUrl) return;
-      if (!firebaseReady) { statusEl.textContent = "Can't send yet - Firebase isn't set up"; return; }
-      await db.collection("rooms").doc(ROOM_ID).collection("messages").add({
-        text: text || "",
-        imageUrl: imageUrl || null,
-        uid: currentUser.uid,
-        email: currentUser.email,
-        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    function handleEvent(ev) {
+      if (!ev || ev.event !== "message") return;
+      let sender = "", text = ev.message || "";
+      try {
+        const obj = JSON.parse(text);
+        if (obj && typeof obj === "object" && typeof obj.t === "string") { sender = String(obj.d || ""); text = obj.t; }
+      } catch (e) { /* plain text from elsewhere */ }
+      if (!text) return;
+      renderMessage(ev.id, sender, text, ev.time);
+    }
+
+    // Live updates, plus the last 12 hours on load
+    function connect() {
+      const es = new EventSource(BASE + "/sse?since=12h");
+      es.onopen = () => { statusEl.textContent = "Connected"; };
+      es.onmessage = e => { try { handleEvent(JSON.parse(e.data)); } catch (err) {} };
+      es.onerror = () => { statusEl.textContent = "Reconnecting…"; };
+    }
+
+    async function sendMessage(text) {
+      const res = await fetch(BASE, {
+        method: "POST",
+        body: JSON.stringify({ d: deviceId, t: text })
       });
+      if (!res.ok) throw new Error("HTTP " + res.status);
     }
 
     document.getElementById("send-btn").onclick = async () => {
@@ -194,7 +138,13 @@
       if (!text) return;
       messageInput.value = "";
       messageInput.style.height = "auto";
-      await sendMessage(text);
+      try {
+        await sendMessage(text);
+        statusEl.textContent = "Connected";
+      } catch (e) {
+        messageInput.value = text;
+        statusEl.textContent = "Couldn't send - the relay refused the message";
+      }
     };
 
     messageInput.addEventListener("keydown", e => {
@@ -204,28 +154,12 @@
       }
     });
 
-    // Auto-resize textarea
     messageInput.addEventListener("input", () => {
       messageInput.style.height = "auto";
       messageInput.style.height = messageInput.scrollHeight + "px";
     });
 
-    // Photo upload
-    document.getElementById("photo-input").onchange = async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      if (!firebaseReady) { statusEl.textContent = "Can't send yet - Firebase isn't set up"; return; }
-      statusEl.textContent = "Uploading…";
-
-      const path = `rooms/${ROOM_ID}/${Date.now()}_${file.name}`;
-      const ref = storage.ref(path);
-      await ref.put(file);
-      const url = await ref.getDownloadURL();
-
-      await sendMessage("", url);
-      statusEl.textContent = "Connected";
-      e.target.value = "";
-    };
+    connect();
   </script>
 </body>
 </html>
