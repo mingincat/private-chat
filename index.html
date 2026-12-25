@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content" />
   <title>Private Chat</title>
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -11,6 +11,11 @@
   <style>
     :root { --g: #00ff41; --g-dim: #008f11; }
     html, body { background: #000 !important; }
+    html, body { height: 100%; height: 100dvh; overflow: hidden; overscroll-behavior: none; }
+    #chat-screen { height: 100%; height: 100dvh; min-height: 0; }
+    .composer { position: sticky; top: 0; z-index: 5; background: #000 !important; flex: 0 0 auto; }
+    header { flex: 0 0 auto; }
+    #messages { min-height: 0; }
     body, input, textarea, button, div, label, header {
       font-family: "VT323", "Courier New", monospace !important;
       color: var(--g) !important;
@@ -42,8 +47,8 @@
     @keyframes blink { 50% { opacity: 0; } }
   </style>
 </head>
-<body class="h-screen flex flex-col">
-  <div id="chat-screen" class="flex-1 flex flex-col">
+<body class="flex flex-col">
+  <div id="chat-screen" class="flex flex-col">
     <header class="px-4 py-3 border-b border-gray-800 flex items-center justify-between">
       <div>
         <div class="font-medium">PRIVATE_CHAT://</div>
@@ -51,12 +56,12 @@
       </div>
     </header>
 
-    <div id="messages" class="flex-1 overflow-y-auto p-4 space-y-1"></div>
-
-    <div class="p-3 border-t border-gray-800 flex gap-2 items-end">
+    <div class="composer p-3 border-b border-gray-800 flex gap-2 items-end">
       <textarea id="message-input" rows="1" placeholder="type a message..." class="flex-1 px-4 py-3 bg-gray-900 rounded-xl border border-gray-700 resize-none focus:outline-none focus:border-blue-500"></textarea>
       <button id="send-btn" class="px-5 py-3 bg-blue-600 rounded-xl font-medium">Send</button>
     </div>
+
+    <div id="messages" class="flex-1 overflow-y-auto p-4 space-y-1"></div>
   </div>
 
   <script>
@@ -99,9 +104,9 @@
       body.textContent = "person joined";
       div.appendChild(time);
       div.appendChild(body);
-      const atBottom = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 40;
-      messagesEl.appendChild(div);
-      if (atBottom) messagesEl.scrollTop = messagesEl.scrollHeight;
+      const atTop = messagesEl.scrollTop < 40;
+      messagesEl.insertBefore(div, messagesEl.firstChild);
+      if (atTop) messagesEl.scrollTop = 0;
     }
 
     // Last time a join from each other device was shown, to skip quick reconnects
@@ -126,9 +131,9 @@
       body.textContent = text;
       div.appendChild(time);
       div.appendChild(body);
-      const atBottom = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 40;
-      messagesEl.appendChild(div);
-      if (atBottom) messagesEl.scrollTop = messagesEl.scrollHeight;
+      const atTop = messagesEl.scrollTop < 40;
+      messagesEl.insertBefore(div, messagesEl.firstChild);
+      if (atTop) messagesEl.scrollTop = 0;
     }
 
     let client = null;
