@@ -29,6 +29,7 @@
     .c3 { color: #ff4dff !important; }
     .c4 { color: #f2f2f2 !important; }
     .c5 { color: #ff3b3b !important; }
+    .msg.join, .msg.join span { color: #777 !important; text-shadow: none; }
     textarea { background: #000 !important; border: 1px solid var(--g-dim) !important; border-radius: 2px !important;
       caret-color: var(--g); font-size: 20px !important; }
     textarea::placeholder { color: var(--g-dim) !important; }
@@ -88,6 +89,32 @@
       return c;
     }
 
+    function renderJoin(ts) {
+      const div = document.createElement("div");
+      div.className = "msg join";
+      const time = document.createElement("span");
+      time.className = "ts";
+      time.textContent = new Date(ts || Date.now()).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + " ";
+      const body = document.createElement("span");
+      body.textContent = "person joined";
+      div.appendChild(time);
+      div.appendChild(body);
+      const atBottom = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 40;
+      messagesEl.appendChild(div);
+      if (atBottom) messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    // Last time a join from each other device was shown, to skip quick reconnects
+    const lastJoinShown = {};
+    const JOIN_REPEAT_MS = 60 * 1000;
+    function handleJoin(sender, ts) {
+      if (!sender || sender === deviceId) return; // never show your own join
+      const now = Date.now();
+      if (lastJoinShown[sender] && now - lastJoinShown[sender] < JOIN_REPEAT_MS) return;
+      lastJoinShown[sender] = now;
+      renderJoin(ts);
+    }
+
     function renderMessage(sender, text, ts) {
       const div = document.createElement("div");
       div.className = "msg c" + colourFor(sender);
@@ -117,6 +144,7 @@
         client.subscribe(TOPIC, { qos: 0 }, err => {
           connected = !err;
           statusEl.textContent = err ? "Couldn't join the chat" : "Connected";
+          if (!err) client.publish(TOPIC, JSON.stringify({ type: "join", d: deviceId, ts: Date.now() }), { qos: 0, retain: false });
         });
       });
       client.on("reconnect", () => { connected = false; statusEl.textContent = "Reconnecting…"; });
@@ -128,6 +156,10 @@
         let sender = "", text = raw, ts = Date.now();
         try {
           const obj = JSON.parse(raw);
+          if (obj && typeof obj === "object" && obj.type === "join") {
+            handleJoin(String(obj.d || ""), obj.ts);
+            return;
+          }
           if (obj && typeof obj === "object" && typeof obj.t === "string") {
             sender = String(obj.d || "");
             text = obj.t;
